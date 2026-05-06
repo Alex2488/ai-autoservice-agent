@@ -1,0 +1,18 @@
+{% set current = session.stage|default('intake') %}
+{% set order = stages|map(attribute=0)|list %}
+{% set cur_idx = order.index(current) if current in order else 0 %}
+<div class="card-body">
+  <h2 class="card-title text-base">Workflow обробки</h2>
+  <ul class="space-y-2 mt-2">
+    {% for key, label in stages %}
+      {% set idx = loop.index0 %}
+      {% set cls = 'stage-active' if idx == cur_idx else ('stage-done' if idx < cur_idx else 'bg-base-200 text-base-content/70') %}
+      <li class="stage-dot flex items-center gap-3 px-3 py-2 rounded-lg {{ cls }}">
+        <span class="w-6 h-6 rounded-full bg-white/30 flex items-center justify-center text-xs font-bold">{{ idx + 1 }}</span>
+        <span class="text-sm font-medium">{{ label }}</span>
+      </li>
+    {% endfor %}
+  </ul>
+  <progress class="progress progress-primary w-full mt-3" value="{{ cur_idx + 1 }}" max="{{ stages|length }}"></progress>
+  <div class="text-xs text-center text-base-content/60">Етап {{ cur_idx + 1 }} з {{ stages|length }}</div>
+</div>

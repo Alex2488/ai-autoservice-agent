@@ -1,0 +1,193 @@
+{# OOB: оновлюємо workflow при кожному переході #}
+<div id="workflow-panel" class="card bg-base-100 shadow sticky top-4" hx-swap-oob="true">
+  {% include "_workflow.html" %}
+</div>
+
+<div class="space-y-4">
+
+  {% if not session.client_message %}
+    <div class="alert alert-info">
+      <span>Введіть повідомлення клієнта вище або оберіть готовий приклад, щоб побачити як AI обробляє заявку.</span>
+    </div>
+  {% endif %}
+
+  {# Чат-симуляція #}
+  {% if session.client_message %}
+  <div class="card bg-base-100 shadow">
+    <div class="card-body p-4">
+      <h3 class="font-semibold text-sm mb-2">Чат-симуляція</h3>
+      <div class="space-y-2">
+        <div class="chat chat-start">
+          <div class="chat-header text-xs opacity-60">Клієнт</div>
+          <div class="chat-bubble chat-bubble-client text-base-content">{{ session.client_message }}</div>
+        </div>
+
+        {% if session.brand or session.category %}
+        <div class="chat chat-end">
+          <div class="chat-header text-xs opacity-60">AI-агент</div>
+          <div class="chat-bubble chat-bubble-info">
+            Зрозумів. Витягнув: <b>{{ session.brand or '—' }} {{ session.model or '' }}</b>
+            {% if session.year %}, <b>{{ session.year }}</b> рік{% endif %}.<br>
+            Категорія заявки: <b>{{ session.category }}</b>.
+          </div>
+        </div>
+        {% endif %}
+
+        {% if session.parts_source %}
+        <div class="chat chat-end">
+          <div class="chat-header text-xs opacity-60">AI-агент</div>
+          <div class="chat-bubble chat-bubble-info">
+            Джерело запчастин: <b>{{ 'Сервіс' if session.parts_source == 'service' else 'Клієнт' }}</b>
+          </div>
+        </div>
+        {% endif %}
+
+        {% if session.vin %}
+        <div class="chat chat-end">
+          <div class="chat-header text-xs opacity-60">AI-агент</div>
+          <div class="chat-bubble chat-bubble-info">VIN збережено: <code>{{ session.vin }}</code></div>
+        </div>
+        {% endif %}
+
+        {% if session.client_reply %}
+        <div class="chat chat-end">
+          <div class="chat-header text-xs opacity-60">AI-агент → Клієнту</div>
+          <div class="chat-bubble chat-bubble-success">{{ session.client_reply }}</div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {# Витягнуті дані #}
+  {% if session.brand or session.category %}
+  <div class="card bg-base-100 shadow">
+    <div class="card-body p-4">
+      <h3 class="font-semibold text-sm mb-2">Витягнуті дані заявки</h3>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+        <div class="stat bg-base-200 rounded-lg p-3">
+          <div class="stat-title text-xs">Марка</div>
+          <div class="stat-value text-base">{{ session.brand or '—' }}</div>
+        </div>
+        <div class="stat bg-base-200 rounded-lg p-3">
+          <div class="stat-title text-xs">Модель</div>
+          <div class="stat-value text-base">{{ session.model or '—' }}</div>
+        </div>
+        <div class="stat bg-base-200 rounded-lg p-3">
+          <div class="stat-title text-xs">Рік</div>
+          <div class="stat-value text-base">{{ session.year or '—' }}</div>
+        </div>
+        <div class="stat bg-base-200 rounded-lg p-3">
+          <div class="stat-title text-xs">Категорія</div>
+          <div class="stat-value text-sm">
+            <span class="badge {% if session.category == 'Складна робота' %}badge-error{% elif session.category == 'Проста робота' %}badge-warning{% else %}badge-info{% endif %}">{{ session.category }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="mt-2 text-xs text-base-content/70">Проблема: {{ session.problem }}</div>
+    </div>
+  </div>
+  {% endif %}
+
+  {# Крок: джерело запчастин #}
+  {% if session.stage == 'parts' %}
+  <div class="card bg-base-100 shadow border-l-4 border-blue-500">
+    <div class="card-body p-4">
+      <h3 class="font-semibold mb-2">Звідки запчастини?</h3>
+      <div class="flex gap-2">
+        <button class="btn btn-primary flex-1"
+          hx-post="/parts-source" hx-vals='{"source":"service"}'
+          hx-target="#workspace" hx-swap="innerHTML">
+          Запчастини сервісу
+        </button>
+        <button class="btn btn-outline flex-1"
+          hx-post="/parts-source" hx-vals='{"source":"client"}'
+          hx-target="#workspace" hx-swap="innerHTML">
+          Запчастини клієнта
+        </button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {# Крок: VIN #}
+  {% if session.stage == 'vin' %}
+  <div class="card bg-base-100 shadow border-l-4 border-blue-500">
+    <div class="card-body p-4">
+      <h3 class="font-semibold mb-2">Введіть VIN авто</h3>
+      <p class="text-xs text-base-content/60 mb-2">Потрібен для підбору оригінальних запчастин з каталогу сервісу.</p>
+      <form hx-post="/vin" hx-target="#workspace" hx-swap="innerHTML" class="flex gap-2">
+        <input name="vin" required minlength="5" maxlength="17"
+          placeholder="WBAFR9C50BC..."
+          class="input input-bordered flex-1 uppercase" />
+        <button type="submit" class="btn btn-primary">Розрахувати</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  {# Розрахунок вартості #}
+  {% if session.estimate %}
+  <div class="card bg-base-100 shadow">
+    <div class="card-body p-4">
+      <h3 class="font-semibold text-sm mb-2">Попередній розрахунок</h3>
+      <div class="overflow-x-auto">
+        <table class="table table-sm">
+          <tbody>
+            {% if session.category == 'Діагностика' %}
+              <tr><td>Послуга</td><td class="text-right">Діагностика</td></tr>
+              <tr><td>Фіксована ціна</td><td class="text-right">{{ session.estimate.labor_cost }} EUR</td></tr>
+            {% else %}
+              <tr><td>Запчастини</td><td class="text-right">{{ session.estimate.parts_cost }} EUR</td></tr>
+              <tr><td>Нормогодини</td><td class="text-right">{{ session.estimate.hours }} год × 35 EUR = {{ session.estimate.labor_cost }} EUR</td></tr>
+            {% endif %}
+            <tr class="font-bold text-lg"><td>Разом</td><td class="text-right text-primary">{{ session.estimate.total }} EUR</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="text-xs text-base-content/60 mt-1">{{ session.estimate.note }}</div>
+    </div>
+  </div>
+  {% endif %}
+
+  {# Панель менеджера #}
+  {% if session.stage == 'manager' %}
+  <div class="card bg-amber-50 shadow border-l-4 border-amber-500">
+    <div class="card-body p-4">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="badge badge-warning">Очікує підтвердження</span>
+        <h3 class="font-semibold">Панель менеджера</h3>
+      </div>
+      <p class="text-sm text-base-content/70 mb-3">
+        AI підготував заявку. Перевірте дані та прийміть рішення перед відправкою клієнту.
+      </p>
+      <div class="bg-white rounded-lg p-3 text-sm space-y-1 mb-3">
+        <div><b>Авто:</b> {{ session.brand }} {{ session.model }} {{ session.year or '' }}</div>
+        <div><b>Категорія:</b> {{ session.category }}</div>
+        <div><b>Запчастини:</b> {{ 'сервіс' if session.parts_source == 'service' else 'клієнт' }}{% if session.vin %} (VIN: {{ session.vin }}){% endif %}</div>
+        <div><b>Сума:</b> {{ session.estimate.total }} EUR</div>
+      </div>
+      <div class="flex gap-2">
+        <button class="btn btn-success btn-sm flex-1"
+          hx-post="/manager-decision" hx-vals='{"decision":"approve"}'
+          hx-target="#workspace" hx-swap="innerHTML">Підтвердити</button>
+        <button class="btn btn-warning btn-sm flex-1"
+          hx-post="/manager-decision" hx-vals='{"decision":"modify"}'
+          hx-target="#workspace" hx-swap="innerHTML">Змінити</button>
+        <button class="btn btn-error btn-sm flex-1"
+          hx-post="/manager-decision" hx-vals='{"decision":"reject"}'
+          hx-target="#workspace" hx-swap="innerHTML">Відхилити</button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {# Фінал #}
+  {% if session.stage == 'booked' %}
+  <div class="alert alert-success">
+    <span>Готово! Клієнта запрошено на запис. Заявка пройшла повний цикл AI + менеджер.</span>
+  </div>
+  {% endif %}
+
+</div>
